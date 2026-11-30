@@ -22,7 +22,7 @@ class Education {
     this.thumbnail = '',
     required this.startedAt,
     this.endedAt,
-    this.isOngoing = true,    
+    this.isOngoing = true,
   });
 
   factory Education.fromJson(Map<String, dynamic> json) =>

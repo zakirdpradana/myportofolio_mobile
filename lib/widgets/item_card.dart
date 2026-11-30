@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:myportofolio_mobile/screens/education_form.dart';
+import 'package:myportofolio_mobile/screens/education_list_screen.dart';
 import 'package:myportofolio_mobile/screens/experience_form.dart';
 import 'package:myportofolio_mobile/screens/experience_list_screen.dart';
 import 'package:myportofolio_mobile/screens/menu.dart';
@@ -27,6 +28,13 @@ class ItemCard extends StatelessWidget {
                 builder: (context) => const ExperienceListScreen(),
               ),
             );
+          } else if (item.name == 'Lihat Pendidikan') {
+            Navigator.push(
+              context,
+              MaterialPageRoute(
+                builder: (context) => const EducationListScreen(),
+              ),
+            );
           } else if (item.name == 'Tambah Pengalaman') {
             if (!await ensureLoggedIn(context)) return;
             if (!context.mounted) return;
@@ -37,6 +45,8 @@ class ItemCard extends StatelessWidget {
               ),
             );
           } else if (item.name == 'Tambah Pendidikan') {
+            if (!await ensureLoggedIn(context)) return;
+            if (!context.mounted) return;
             Navigator.push(
               context,
               MaterialPageRoute(
