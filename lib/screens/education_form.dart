@@ -1,5 +1,10 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:myportofolio_mobile/models/education.dart';
+import 'package:myportofolio_mobile/services/api_client.dart';
+import 'package:myportofolio_mobile/services/auth_state.dart';
+import 'package:myportofolio_mobile/widgets/auth_guard.dart';
 import 'package:myportofolio_mobile/widgets/left_drawer.dart';
+import 'package:provider/provider.dart';
 
 class EducationFormPage extends StatefulWidget {
   const EducationFormPage({super.key});
@@ -14,15 +19,104 @@ class _EducationFormPageState extends State<EducationFormPage> {
 
   String _institutionName = "";
   String _description = "";
+  String _thumbnail = "";
   DateTime? _startDate;
   DateTime? _endDate;
   bool _isOngoing = false;
+  bool _isSubmitting = false;
 
   String _formatDate(DateTime? date) {
     if (date == null) return "";
     return "${date.day.toString().padLeft(2, '0')}/"
         "${date.month.toString().padLeft(2, '0')}/"
         "${date.year}";
+  }
+
+  Future<void> _submit() async {
+    if (!_formKey.currentState!.validate()) return;
+
+    if (!await ensureLoggedIn(context)) return;
+    if (!mounted) return;
+
+    setState(() {
+      _isSubmitting = true;
+    });
+
+    final token = context.read<AuthState>().token!;
+    final newEducation = Education(
+      institutionName: _institutionName.trim(),
+      description: _description.trim(),
+      thumbnail: _thumbnail,
+      startedAt: _startDate!,
+      endedAt: _isOngoing ? null : _endDate,
+      isOngoing: _isOngoing,
+    );
+
+    try {
+      await context.read<ApiClient>().createEducation(
+        newEducation,
+        token: token,
+      );
+      if (!mounted) return;
+
+      await showDialog<void>(
+        context: context,
+        builder: (context) {
+          return AlertDialog(
+            title: const Text('Pendidikan berhasil ditambahkan!'),
+            content: SingleChildScrollView(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Nama Institusi: ${_institutionName.trim()}'),
+                  Text('Deskripsi: ${_description.trim()}'),
+                  if (_thumbnail.isNotEmpty) Text('Thumbnail: $_thumbnail'),
+                  Text('Tanggal Mulai: ${_formatDate(_startDate)}'),
+                  Text(
+                    'Tanggal Selesai: ${_isOngoing ? "-" : _formatDate(_endDate)}',
+                  ),
+                  Text('Status: ${_isOngoing ? "Masih Berjalan" : "Selesai"}'),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () {
+                  Navigator.pop(context);
+                },
+                child: const Text('OK'),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (mounted) Navigator.pop(context, true);
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      if (e.statusCode == 401 || e.statusCode == 403) {
+        await context.read<AuthState>().logout();
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Sesi berakhir. Silakan login kembali.'),
+          ),
+        );
+        await ensureLoggedIn(context);
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal menambahkan pendidikan: HTTP ${e.statusCode}'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSubmitting = false;
+        });
+      }
+    }
   }
 
   @override
@@ -53,7 +147,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
                   ),
                   onChanged: (String? value) {
                     setState(() {
-                      _institutionName = value!;
+                      _institutionName = value ?? "";
                     });
                   },
                   validator: (String? value) {
@@ -79,12 +173,41 @@ class _EducationFormPageState extends State<EducationFormPage> {
                   ),
                   onChanged: (String? value) {
                     setState(() {
-                      _description = value!;
+                      _description = value ?? "";
                     });
                   },
                   validator: (String? value) {
                     if (value == null || value.trim().isEmpty) {
                       return "Deskripsi pendidikan tidak boleh kosong!";
+                    }
+                    return null;
+                  },
+                ),
+              ),
+
+              // === Thumbnail URL (Opsional) ===
+              Padding(
+                padding: const EdgeInsets.all(8.0),
+                child: TextFormField(
+                  decoration: InputDecoration(
+                    hintText: 'https://example.com/thumbnail.png (opsional)',
+                    labelText: 'Thumbnail URL (Opsional)',
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(5.0),
+                    ),
+                  ),
+                  onChanged: (String? value) {
+                    setState(() {
+                      _thumbnail = value?.trim() ?? '';
+                    });
+                  },
+                  validator: (String? value) {
+                    if (value == null || value.trim().isEmpty) {
+                      return null;
+                    }
+                    final uri = Uri.tryParse(value.trim());
+                    if (uri == null || !uri.hasScheme || !uri.hasAuthority) {
+                      return 'Masukkan URL yang valid (mis. https://...)';
                     }
                     return null;
                   },
@@ -231,6 +354,7 @@ class _EducationFormPageState extends State<EducationFormPage> {
                 ),
               ),
 
+              // === Tombol Reset dan Save ===
               Align(
                 alignment: Alignment.bottomCenter,
                 child: Padding(
@@ -243,24 +367,27 @@ class _EducationFormPageState extends State<EducationFormPage> {
                             foregroundColor: Colors.indigo,
                             side: const BorderSide(color: Colors.indigo),
                           ),
-                          onPressed: () {
-                            _formKey.currentState!.reset();
-                            _endDateFieldKey.currentState?.reset();
-                            setState(() {
-                              _institutionName = "";
-                              _description = "";
-                              _startDate = null;
-                              _endDate = null;
-                              _isOngoing = false;
-                            });
-                            ScaffoldMessenger.of(context)
-                              ..hideCurrentSnackBar()
-                              ..showSnackBar(
-                                const SnackBar(
-                                  content: Text("Form telah dikosongkan"),
-                                ),
-                              );
-                          },
+                          onPressed: _isSubmitting
+                              ? null
+                              : () {
+                                  _formKey.currentState!.reset();
+                                  _endDateFieldKey.currentState?.reset();
+                                  setState(() {
+                                    _institutionName = "";
+                                    _description = "";
+                                    _thumbnail = "";
+                                    _startDate = null;
+                                    _endDate = null;
+                                    _isOngoing = false;
+                                  });
+                                  ScaffoldMessenger.of(context)
+                                    ..hideCurrentSnackBar()
+                                    ..showSnackBar(
+                                      const SnackBar(
+                                        content: Text("Form telah dikosongkan"),
+                                      ),
+                                    );
+                                },
                           child: const Text("Reset"),
                         ),
                       ),
@@ -272,61 +399,20 @@ class _EducationFormPageState extends State<EducationFormPage> {
                               Colors.indigo,
                             ),
                           ),
-                          onPressed: () {
-                            if (_formKey.currentState!.validate()) {
-                              showDialog(
-                                context: context,
-                                builder: (context) {
-                                  return AlertDialog(
-                                    title: const Text(
-                                      'Pendidikan berhasil ditambahkan!',
-                                    ),
-                                    content: SingleChildScrollView(
-                                      child: Column(
-                                        crossAxisAlignment:
-                                            CrossAxisAlignment.start,
-                                        children: [
-                                          Text(
-                                            'Nama Institusi: $_institutionName',
-                                          ),
-                                          Text('Deskripsi: $_description'),
-                                          Text(
-                                            'Tanggal Mulai: ${_formatDate(_startDate)}',
-                                          ),
-                                          Text(
-                                            'Tanggal Selesai: ${_isOngoing ? "-" : _formatDate(_endDate)}',
-                                          ),
-                                          Text(
-                                            'Status: ${_isOngoing ? "Masih Berjalan" : "Selesai"}',
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                    actions: [
-                                      TextButton(
-                                        child: const Text('OK'),
-                                        onPressed: () {
-                                          Navigator.pop(context);
-                                          _formKey.currentState!.reset();
-                                          setState(() {
-                                            _institutionName = "";
-                                            _description = "";
-                                            _startDate = null;
-                                            _endDate = null;
-                                            _isOngoing = false;
-                                          });
-                                        },
-                                      ),
-                                    ],
-                                  );
-                                },
-                              );
-                            }
-                          },
-                          child: const Text(
-                            "Save",
-                            style: TextStyle(color: Colors.white),
-                          ),
+                          onPressed: _isSubmitting ? null : _submit,
+                          child: _isSubmitting
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Text(
+                                  "Save",
+                                  style: TextStyle(color: Colors.white),
+                                ),
                         ),
                       ),
                     ],
