@@ -1,5 +1,7 @@
 # Portofolio Mobile App - Tugas Mata Kuliah Pemrograman Berbasis Platform
 
+[![CI](https://github.com/zakirdpradana/myportofolio_mobile/actions/workflows/main.yaml/badge.svg)](https://github.com/zakirdpradana/myportofolio_mobile/actions/workflows/main.yaml)
+
 **Nama**        : Muhammad Zaki Radipradana  
 **NPM**         : 2506599541  
 **Kelas**       : PBP D  
@@ -7,7 +9,7 @@
 ---
 
 ## Deskripsi Proyek
-Proyek ini adalah sebuah portofolio pribadi berbasis aplikasi mobile yang dibangun secara bertahap dan nantinya akan menjadi luaran akhir mahasiswa dari mata kuliah Pemrograman Berbasis Platform (PBP) di Fakultas Ilmu Komputer, Universitas Indonesia. Aplikasi ini baru dapat berfungsi untuk menampilkan profil saya. Namun kedepannya, akan ditambahkan fitur-fitur lain yang dapat menunjang portofolio ini, sehingga dapat lebih lengkap lagi. 
+Proyek ini adalah sebuah portofolio pribadi berbasis aplikasi mobile yang dibangun secara bertahap dan nantinya akan menjadi luaran akhir mahasiswa dari mata kuliah Pemrograman Berbasis Platform (PBP) di Fakultas Ilmu Komputer, Universitas Indonesia. Aplikasi ini dapat berfungsi untuk menampilkan profil, pengalaman, dan pendidikan saya. 
 
 ---
 
@@ -17,6 +19,58 @@ Proyek ini adalah sebuah portofolio pribadi berbasis aplikasi mobile yang dibang
 - 18 Nov 2026 - Tutorial 9: Mengimplementasikan navigasi menggunakan drawer menu, menambahkan form untuk data pengalaman, dan melakukan refactor kode
 - 23 Nov 2026 - Tugas 8: Menambahkan form untuk data pendidikan beserta navigasi antar halamannya, serta fitur tambahan berupa tombol reset form
 - 25 Nov 2026 - Tutorial 10: Menghubungkan data experience dengan website Django menggunakan API endpoints, menyesuaikan Model dan Form untuk Experience, membuat halaman untuk login, serta menyiapkan CI/CD menggunakan GitHub Actions
+- 30 Nov 2026 - Tugas 9: Menghubungkan data Education dengan website Django menggunakan API endpoints, menyesuaikan Model, Form, dan Screens untuk Education, dan membuat unit tests client API untuk endpoints Education
+
+---
+
+## Tautan Backend Django
+- **Repositori Backend Django**: <https://github.com/zakirdpradana/myportofolio>
+- **URL API Deployed (PWS / Production)**: <https://muhammad-zaki54-myportofolio.pws.cs.ui.ac.id>
+
+---
+
+## Instruksi Setup & Menjalankan Aplikasi
+
+### 1. Prasyarat
+- Flutter SDK (versi stabil terbaru) sudah terpasang dan terkonfigurasi.
+- Server backend Django (`myportfolio`) sudah berjalan secara lokal (`python manage.py runserver`) maupun melalui URL deployment di atas, dengan endpoint `/api/v1/education/`, `/api/v1/experience/`, `/api/v1/auth/token/`, dan `/api/v1/auth/logout/` aktif.
+
+### 2. Clone Repositori & Instal Dependensi
+```bash
+git clone https://github.com/zakirdpradana/myportofolio_mobile.git
+cd myportofolio_mobile
+flutter pub get
+```
+
+### 3. Generate Berkas Serialisasi JSON (`*.g.dart`)
+Berkas hasil generasi `json_serializable` (`*.g.dart`) dikecualikan dari repositori melalui `.gitignore`, sehingga wajib dibuat secara lokal sebelum menjalankan aplikasi:
+```bash
+dart run build_runner build --delete-conflicting-outputs
+```
+
+### 4. Menjalankan Aplikasi
+Secara default, `lib/config.dart` mengarahkan `API_BASE_URL` ke `http://10.0.2.2:8000` (alamat *host* lokal untuk Android Emulator). Gunakan flag `--dart-define=API_BASE_URL=...` untuk menyesuaikan target server:
+
+- **Android Emulator (menggunakan server Django lokal di port 8000):**
+  ```bash
+  flutter run
+  ```
+
+- **Chrome / Flutter Web (menggunakan server Django lokal):**
+  ```bash
+  flutter run -d chrome --dart-define=API_BASE_URL=http://localhost:8000
+  ```
+
+- **Menguji Integrasi End-to-End terhadap Backend yang Sudah Di-deploy:**
+  ```bash
+  flutter run --dart-define=API_BASE_URL=https://muhammad-zaki54-myportofolio.pws.cs.ui.ac.id
+  ```
+  *(Tambahkan `-d chrome` jika ingin menjalankannya di browser).*
+
+### 5. Alur Verifikasi End-to-End
+1. **Akses Publik (Tanpa Login):** Buka menu **Educations** (*Lihat Pendidikan*) atau **Experiences** (*Lihat Pengalaman*) untuk melihat daftar dan halaman detail data yang diambil dari endpoint `GET /api/v1/education/` dan `GET /api/v1/experience/`.
+2. **Autentikasi & Tambah Data:** Tekan tombol **Add Education** (*Tambah Pendidikan*). Jika belum login, aplikasi akan mengarahkan ke halaman **Login** (`POST /api/v1/auth/token/`). Setelah berhasil login, isi formulir dan tekan **Save** untuk mengirimkan data ke `POST /api/v1/education/` dengan header `Authorization: Token <key>`.
+3. **Logout:** Tekan tombol **Logout** pada halaman utama atau *drawer* untuk mencabut token sesi (`POST /api/v1/auth/logout/`).
 
 ---
 
@@ -97,3 +151,26 @@ Pada tugas 7 ini saya dibantu oleh Gemini AI. Diawal, saya meminta AI untuk menj
 Saya menggunakan Gemini AI untuk membantu pengerjaan tugas ini. Secara umum, saya hanya menggunakan Gemini AI untuk mengusulkan saya ide, membuat kode yang sebelumnya belum diimplementasikan/dicontohkan di berkas tutorial, serta untuk mengoreksi/men-debug kode yang telah saya buat. Berikut ini penjelaskan lebih detailnya. Pertama, saya meminta Gemini AI untuk memberikan arahan dalam mengimplementasikan input tanggal pada education form. Kemudian, saya memintanya untuk memberikan saya saran dalam memilih warna untuk widget action card, serta ide untuk fitur tambahan. Terakhir, saya meminta Gemini AI untuk mengoreksi dan melakukan debugging terdahap kode yang telah saya buat. 
 
 **Link**: https://share.gemini.google/b1guKVpze7Zn
+
+---
+
+### Tugas 9
+
+1.  Karena penggunaan @JsonSerializable dan @JsonKey pada kelas model dapat memisahkan logika konversi data dari kode widget, menjamin keamanan tipe data, serta menghindari kesalahan penulisan boilerplate serialisasi apabila mengirim Map<String, dynamic> secara manual/mentah-mentah. 
+
+    Pada model Education yang saya buat, @JsonSerializable(fieldRename: FieldRename.snake) otomatis memetakan field camelCase Dart (institutionName, startedAt, endedAt) menjadi snake_case yang diharapkan DRF (institution_name, started_at, ended_at). Sementara itu, @JsonKey(includeToJson: false) mencegah pengiriman field id yang di-generate server dan status isOngoing saat melakukan permintaan POST. Pendekatan ini dapat mencegah bug ketidaksesuaian skema payload yang berujung kesalahan validasi server (400 Bad Request), seperti terkirimnya field yang masih berbentuk camelCase, alih-alih bentuk snake_case-nya, atau ikut terkirimnya field id: null dan is_ongoing dalam body JSON POST.
+
+2.  Future yang diteruskan ke FutureBuilder harus diinisialisasi di dalam initState() karena metode build() di Flutter dapat dipanggil berulang kali setiap kali widget mengalami rebuild akibat perubahan state. Jika pemanggilan API diletakkan langsung di dalam build(), aplikasi akan mengirim ulang permintaan HTTP ke server setiap kali layar dibangun ulang, sehingga menyimpannya ke variabel di initState() memastikan pengambilan data hanya dieksekusi satu kali saat layar pertama kali dibuat.   
+
+    ​Sementara itu, ApiClient sebaiknya melempar ApiException pada respons HTTP non-2xx agar kegagalan jaringan dapat terdeteksi secara eksplisit, baik oleh FutureBuilder melalui snapshot.hasError yang merender pesan error beserta tombol Retry, maupun oleh komponen pemanggil lain yang menangani kode status spesifik seperti menampilkan SnackBar atau melakukan logout otomatis saat menerima status 401.
+
+3.  Jika dibandingkan, SessionAuthentication bersifat stateful karena menyimpan sesi di server serta mengandalkan cookie session id dan token CSRF browser. Sebaliknya, TokenAuthentication bersifat stateless dengan menukarkan kredensial menjadi token unik melalui /api/v1/auth/token/ yang dikirimkan secara eksplisit lewat header HTTP Authorization: Token <key>. Maka dari itu, myportfolio_mobile menggunakan TokenAuthentication karena aplikasi mobile tidak mengelola session cookie dan mekanisme CSRF browser secara alami seperti aplikasi web, sehingga autentikasi berbasis token yang stateless jauh lebih sesuai. Sementara itu, SessionAuthentication tetap diaktifkan bersamaan di dalam REST_FRAMEWORK["DEFAULT_AUTHENTICATION_CLASSES"] pada backend Django agar antarmuka web dan klien AJAX tetap dapat berjalan dengan normal tanpa saling mengganggu.
+
+4.  Pada pipeline .github/workflows/main.yaml, job build berperan sebagai tahapan Continuous Integration (CI) menggunakan reusable workflow very_good_workflows yang di balik layar menjalankan setup (build_runner), pemeriksaan format kode (dart format), analisis statis (flutter analyze), serta eksekusi pengujian dan code coverage. Setelah job build lolos, job build_apk baru dijalankan. Job ini berperan sebagai tahapan Continuous Delivery (CD) untuk mengunduh dependensi, membangkitkan kode model, mengompilasi APK rilis dengan menyuntikkan URL backend dari repository variable GitHub API_BASE_URL, dan mengunggah app-release.apk sebagai artefak unduhan.
+
+    Berkas *.g.dart dimasukkan ke .gitignore karena runner CI/CD pada job build dan build_apk sudah dikonfigurasi untuk membuatnya ulang secara otomatis. Selain itu, kode tersebut merupakan boilerplate hasil generasi otomatis build_runner, bukan kode tulisan manual, sehingga mengabaikannya menjaga repositori tetap bersih dan mencegah merge conflict. 
+
+**AI Disclosure**: 
+Saya menggunakan Gemini AI untuk membantu dalam mengerjakan tugas ini. Dalam penggunaannya, saya terlebih dahulu meminta Gemini untuk memetakan bagian mana saja dari tutorial 10 yang perlu dan tidak perlu saya lakukan kembali. Kemudian, untuk setiap bagian yang perlu diimplementasikan kembali pada bagian Education, saya meminta Gemini untuk membuatkan template kode berisi to do yang dibuat berdasarkan kode untuk bagian Experience sebelumnya. Jika saya sudah selesai mengimplementasikan suatu bagian, saya akan meminta Gemini untuk memeriksa pengerjaan saya. Terakhir, saya meminta Gemini untuk membuatkan instruksi setup di README dan template unit test.
+
+**Link**: https://share.gemini.google/RAWfIukAKSFS
